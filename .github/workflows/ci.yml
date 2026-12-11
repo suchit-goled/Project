@@ -10,6 +10,16 @@ jobs:
   backend-test-and-security:
     name: Backend Security, Tests & Quality Gates
     runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: Backend-project
@@ -33,6 +43,7 @@ jobs:
 
       - name: Execute Automated Backend Test Suite
         env:
+          MONGO_INTEGRATION_URI: mongodb://127.0.0.1:27017
           NODE_ENV: test
           PORT: 8000
           MONGO_URI: mongodb://localhost:27017/test_db

@@ -70,6 +70,8 @@ describe("Security, Bug Fixes & Edge Case Hardening Suite v4", () => {
             _id: validOrderId,
             userId: testUserId,
             paymentStatus: "Paid",
+            razorpayOrderId: "order_xyz",
+            razorpayPaymentId: "pay_123",
             orderStatus: "Confirmed",
             total: 2499
         });
@@ -127,6 +129,8 @@ describe("Security, Bug Fixes & Edge Case Hardening Suite v4", () => {
             _id: validOrderId,
             userId: testUserId,
             paymentStatus: "Paid",
+            razorpayOrderId: "order_xyz",
+            razorpayPaymentId: "pay_123",
             orderStatus: "Confirmed",
             total: 2499
         });

@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import paymentService from "../services/payment.service.js";
+import paymentRepository from "../repositories/payment.repository.js";
 import ApiResponse from "../utils/apiResponse.js";
 import orderModel from "../models/order.model.js";
 import Cart from "../models/Cart.js";
@@ -51,7 +52,14 @@ class PaymentController {
                 return ApiResponse.error(res, "Cannot process payment for a cancelled order", 400);
             }
 
+            // Store the gateway association before returning it to the browser.
             const razorpayOrder = await paymentService.createOrder(orderId);
+            const bound = await orderModel.findOneAndUpdate(
+                { _id: orderId, total: order.total, paymentStatus: { $ne: "Paid" }, orderStatus: { $ne: "Cancelled" } },
+                { $set: { razorpayOrderId: razorpayOrder.id } },
+                { new: true }
+            );
+            if (!bound) return ApiResponse.error(res, "Order changed; retry checkout", 409);
 
             return ApiResponse.success(
                 res,
@@ -96,7 +104,14 @@ class PaymentController {
                 return ApiResponse.error(res, "Cannot verify payment for a cancelled order.", 400);
             }
 
+            if (!existingOrder.razorpayOrderId || existingOrder.razorpayOrderId !== razorpay_order_id) {
+                return ApiResponse.error(res, "Payment does not belong to this order", 400);
+            }
+
             if (existingOrder.paymentStatus === "Paid") {
+                if (existingOrder.razorpayPaymentId !== razorpay_payment_id) {
+                    return ApiResponse.error(res, "Order was paid with a different payment", 409);
+                }
                 return ApiResponse.success(
                     res,
                     existingOrder,
@@ -114,14 +129,20 @@ class PaymentController {
                 return ApiResponse.error(res, "Payment verification failed.", 400);
             }
 
-            const order = await orderModel.findByIdAndUpdate(
-                orderId,
-                {
-                    paymentStatus: "Paid",
-                    orderStatus: "Confirmed"
-                },
+            const payment = await paymentRepository.fetchPayment(razorpay_payment_id);
+            if (payment.id !== razorpay_payment_id || payment.order_id !== existingOrder.razorpayOrderId ||
+                payment.status !== "captured" || payment.currency !== "INR" ||
+                payment.amount !== Math.round(existingOrder.total * 100)) {
+                return ApiResponse.error(res, "Gateway payment amount, currency, order or capture status mismatch", 400);
+            }
+            // Compare-and-set prevents a concurrent cancellation or another verification from winning twice.
+            const order = await orderModel.findOneAndUpdate(
+                { _id: orderId, razorpayOrderId: razorpay_order_id, total: existingOrder.total,
+                  paymentStatus: { $ne: "Paid" }, orderStatus: { $ne: "Cancelled" } },
+                { $set: { paymentStatus: "Paid", orderStatus: "Confirmed", razorpayPaymentId: razorpay_payment_id } },
                 { new: true }
             );
+            if (!order) return ApiResponse.error(res, "Order changed; refresh before retrying", 409);
 
             await Cart.deleteMany({ userId: order.userId });
 
@@ -147,6 +168,7 @@ class PaymentController {
                 "Payment verified successfully."
             );
         } catch (error) {
+            if (error.code === 11000) return ApiResponse.error(res, "Payment has already been used", 409);
             next(error);
         }
     }

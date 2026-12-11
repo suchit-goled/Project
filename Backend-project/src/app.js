@@ -109,7 +109,7 @@ const globalLimiter = rateLimit({
     max: 1000, // Limit each IP to 1000 requests per window
     standardHeaders: true,
     legacyHeaders: false,
-    skip: () => process.env.NODE_ENV === "test",
+    skip: () => process.env.NODE_ENV === "test" && process.env.TEST_RATE_LIMITS !== "true",
     message: {
         success: false,
         message: "Too many requests from this IP, please try again after 15 minutes"
@@ -123,7 +123,7 @@ const authLimiter = rateLimit({
     max: 50, // 50 attempts per 15 mins
     standardHeaders: true,
     legacyHeaders: false,
-    skip: () => process.env.NODE_ENV === "test",
+    skip: () => process.env.NODE_ENV === "test" && process.env.TEST_RATE_LIMITS !== "true",
     message: {
         success: false,
         message: "Too many authentication attempts, please try again after 15 minutes"
@@ -138,7 +138,7 @@ const contactLimiter = rateLimit({
     max: 20, // 20 submissions per 15 mins
     standardHeaders: true,
     legacyHeaders: false,
-    skip: () => process.env.NODE_ENV === "test",
+    skip: () => process.env.NODE_ENV === "test" && process.env.TEST_RATE_LIMITS !== "true",
     message: {
         success: false,
         message: "Too many contact submissions from this IP, please try again later."
@@ -152,7 +152,7 @@ const paymentLimiter = rateLimit({
     max: 60, // 60 payment attempts per 15 mins
     standardHeaders: true,
     legacyHeaders: false,
-    skip: () => process.env.NODE_ENV === "test",
+    skip: () => process.env.NODE_ENV === "test" && process.env.TEST_RATE_LIMITS !== "true",
     message: {
         success: false,
         message: "Too many payment requests from this IP, please try again after 15 minutes"

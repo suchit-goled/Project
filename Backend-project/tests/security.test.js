@@ -2,7 +2,8 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
 import jwt from "jsonwebtoken";
-import app from "../src/app.js";
+process.env.TEST_RATE_LIMITS = "true";
+const { default: app } = await import("../src/app.js");
 import env from "../src/config/env.js";
 
 describe("Backend Security & Authorization Gate Tests", () => {
@@ -62,7 +63,9 @@ describe("Backend Security & Authorization Gate Tests", () => {
             .post("/api/auth/login")
             .send({});
         assert.equal(res.status, 400); // Validation catches missing fields
-        assert.ok(res.headers["ratelimit-limit"] || res.headers["x-ratelimit-limit"] || res.headers["ratelimit-remaining"]);
+        assert.equal(Number(res.headers["ratelimit-limit"]), 50);
+        const reset = await request(app).post("/api/password/forgot-password").send({});
+        assert.equal(Number(reset.headers["ratelimit-limit"]), 50);
     });
 
     test("Auth registration input validation rejects missing fields", async () => {

@@ -116,6 +116,11 @@ const OrderSchema = new mongoose.Schema(
     }
 );
 
+// Ignore unpaid documents with empty IDs; enforce one gateway payment per order.
+OrderSchema.index({ razorpayPaymentId: 1 }, {
+    unique: true,
+    partialFilterExpression: { razorpayPaymentId: { $type: "string", $gt: "" } },
+});
 OrderSchema.index({ userId: 1, createdAt: -1 });
 OrderSchema.index({ orderStatus: 1 });
 

@@ -1,4 +1,5 @@
 import dotenv from "dotenv";
+import { randomBytes } from "node:crypto";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -9,11 +10,17 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 dotenv.config();
 
+const configuredSecret = process.env.JWT_SECRET?.trim();
+if (process.env.NODE_ENV === "production" && (!configuredSecret || configuredSecret.length < 32 || /default|change|your_|super_secret/i.test(configuredSecret))) {
+  throw new Error("Configure a strong JWT_SECRET (at least 32 characters) before production startup");
+}
+const jwtSecret = configuredSecret || randomBytes(32).toString("hex");
+
 export default {
   node_env: process.env.NODE_ENV || "development",
   port: parseInt(process.env.PORT || "8000", 10),
   mongo_uri: process.env.MONGO_URI,
-  jwt_secret: process.env.JWT_SECRET || "default_jwt_secret_change_in_production",
+  jwt_secret: jwtSecret,
   jwt_expires_in: process.env.JWT_EXPIRES_IN || "7d",
 
   razorpay_key_id: process.env.RAZORPAY_KEY_ID || "",
